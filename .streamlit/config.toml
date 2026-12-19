@@ -1,6 +1,11 @@
 [theme]
+# I want the app look like a newspaper, so background is like paper and the main color is dark red
 base = "light"
-primaryColor = "#3478F6"
-backgroundColor = "#F5F8FF"
-secondaryBackgroundColor = "#EAF1FF"
-textColor = "#26364F"
+primaryColor = "#A4262C"
+backgroundColor = "#FAF8F3"
+secondaryBackgroundColor = "#F0ECE3"
+textColor = "#1E1E1E"
+borderColor = "#D8D1C4"
+font = "sans-serif"
+headingFont = "Georgia, 'Times New Roman', serif"
+baseRadius = "small"
