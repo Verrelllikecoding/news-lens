@@ -1,11 +1,13 @@
-# use the cpu version of torch, the normal one is very big because of cuda
---extra-index-url https://download.pytorch.org/whl/cpu
 scikit-learn==1.6.1
 streamlit>=1.50
 joblib
 pandas
 numpy
 altair
-torch
-transformers
+transformers==5.22.2
 huggingface_hub
+# on linux (streamlit cloud) I use the cpu version of torch, the normal one is very big because of cuda.
+# I only put the link for torch, because if I use --extra-index-url the other library also
+# come from the pytorch server and the version is very old (that make transformers error)
+torch @ https://download.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl ; sys_platform == "linux"
+torch ; sys_platform != "linux"
