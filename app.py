@@ -11,6 +11,7 @@ import streamlit as st
 import torch
 
 from sklearn.metrics import accuracy_score, f1_score
+from huggingface_hub import hf_hub_download
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 
 from preprocessing import clean_text
@@ -31,6 +32,12 @@ MODELS = {
     "Random Forest": "random_forest.joblib",
     "DistilBERT": None
 }
+
+# random forest and distilbert is too big for github (more than 100 MB),
+# so I upload them to hugging face. if the file is not in the models folder,
+# the app will download it from this repo (change it if the username is different)
+HF_REPO = "CVerrell/news-lens-models"
+HF_MODELS = ["random_forest.joblib", "distilbert-agnews"]
 
 MAX_LENGTH = 128  # must be same with the distilbert notebook
 DEFAULT_THRESHOLD = 0.70  # only used if the model dont have threshold from validation
@@ -170,9 +177,13 @@ def load_vectorizer():
     return joblib.load(MODEL_DIR / "vectorizer.joblib")
 
 
-@st.cache_resource
+@st.cache_resource(show_spinner="Loading the model (first time can be slow)...")
 def load_model(filename):
-    return joblib.load(MODEL_DIR / filename)
+    path = MODEL_DIR / filename
+    if not path.exists() and filename in HF_MODELS and HF_REPO:
+        # not in the folder (for example when deployed), so download from hugging face
+        path = hf_hub_download(repo_id=HF_REPO, filename=filename)
+    return joblib.load(path)
 
 
 @st.cache_resource
@@ -212,16 +223,30 @@ def load_thresholds():
     return dict(zip(table["Model"], table[column]))
 
 
-@st.cache_resource
+@st.cache_resource(show_spinner="Loading DistilBERT (first time it download about 250 MB)...")
 def load_distilbert():
     folder = MODEL_DIR / "distilbert-agnews"
-    tokenizer = AutoTokenizer.from_pretrained(folder, local_files_only=True)
-    model = AutoModelForSequenceClassification.from_pretrained(folder, local_files_only=True)
+    if folder.exists():
+        tokenizer = AutoTokenizer.from_pretrained(folder, local_files_only=True)
+        model = AutoModelForSequenceClassification.from_pretrained(folder, local_files_only=True)
+    else:
+        # the model is inside the "distilbert-agnews" folder of the hugging face repo
+        tokenizer = AutoTokenizer.from_pretrained(HF_REPO, subfolder="distilbert-agnews")
+        model = AutoModelForSequenceClassification.from_pretrained(HF_REPO, subfolder="distilbert-agnews")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)
     model.eval()
     return tokenizer, model, device
+
+
+def model_is_available(name):
+    # a model can be used if the file is in the models folder,
+    # or if it is one of the big models that I put on hugging face
+    filename = MODELS[name] or "distilbert-agnews"
+    if (MODEL_DIR / filename).exists():
+        return True
+    return filename in HF_MODELS and HF_REPO != ""
 
 
 def predict_distilbert(texts, progress=None):
@@ -434,6 +459,9 @@ def confusion_chart(true_labels, predicted_labels):
 def show_model_error(error):
     if isinstance(error, FileNotFoundError):
         st.error(f"Model file not found: {Path(str(error.filename)).name}. Check the models folder.")
+    elif "huggingface" in str(error).lower():
+        st.error(f"Could not download the model from Hugging Face ({HF_REPO}). "
+                 "Check if the repo name is correct and the repo is public.")
     else:
         st.error(f"Error: {error}")
 
@@ -501,7 +529,7 @@ thresholds = load_thresholds()
 with st.sidebar:
     st.header("Settings")
 
-    selected_model = st.selectbox("Model", list(MODELS.keys()))
+    selected_model = st.selectbox("Model", [name for name in MODELS if model_is_available(name)])
 
     default_threshold = float(thresholds.get(selected_model, DEFAULT_THRESHOLD))
     # I give different key for each model so the slider go back to the model threshold

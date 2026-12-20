@@ -1,7 +1,11 @@
+# use the cpu version of torch, the normal one is very big because of cuda
+--extra-index-url https://download.pytorch.org/whl/cpu
 scikit-learn==1.6.1
-streamlit
+streamlit>=1.50
 joblib
 pandas
 numpy
+altair
 torch
 transformers
+huggingface_hub
